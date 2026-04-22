@@ -3,7 +3,7 @@ import { View, Text, FlatList, TouchableOpacity, StyleSheet, SafeAreaView, Alert
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Sharing from 'expo-sharing';
-import * as FileSystem from 'expo-file-system';
+import { cacheDirectory, writeAsStringAsync } from 'expo-file-system';
 import { getErrorLogs, clearErrorLogs } from './error-logger';
 
 const Theme = {
@@ -31,8 +31,8 @@ export default function ErrorLogs() {
   const shareLogs = async () => {
     if (logs.length === 0) return Alert.alert("Empty", "No logs to share");
     const logText = logs.map(l => `[${l.timestamp}]\nMsg: ${l.message}\nStack: ${l.stack}\n---\n`).join('\n');
-    const path = `${FileSystem.cacheDirectory}error_report.txt`;
-    await FileSystem.writeAsStringAsync(path, logText);
+    const path = `${cacheDirectory}error_report.txt`;
+    await writeAsStringAsync(path, logText);
     await Sharing.shareAsync(path);
   };
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Alert, ScrollView, TextInput } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as FileSystem from 'expo-file-system';
+import { documentDirectory, cacheDirectory, copyAsync } from 'expo-file-system';
 import { useRouter } from 'expo-router';
 import db from './db';
 
@@ -40,11 +40,11 @@ export default function Settings() {
         { text: "Later", style: "cancel" },
         { text: "Backup Locally", onPress: async () => {
           try {
-            const dbUri = `${FileSystem.documentDirectory}SQLite/iftikhar_brothers.db`;
-            const backupUri = `${FileSystem.cacheDirectory}iftikhar_brothers_backup.db`;
-            await FileSystem.copyAsync({ from: dbUri, to: backupUri });
+            const dbUri = `${documentDirectory}SQLite/iftikhar_brothers.db`;
+            const backupUri = `${cacheDirectory}iftikhar_brothers_backup.db`;
+            await copyAsync({ from: dbUri, to: backupUri });
             Alert.alert("Success", "Local backup created in cache.");
-          } catch (e) {
+          } catch (_e) {
             Alert.alert("Error", "Local backup failed");
           }
         }}

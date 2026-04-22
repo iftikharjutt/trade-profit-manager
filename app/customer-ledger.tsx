@@ -21,11 +21,7 @@ export default function CustomerLedger() {
   const customer = JSON.parse(customerStr as string);
   const [history, setHistory] = useState<any[]>([]);
 
-  useEffect(() => {
-    fetchHistory();
-  }, []);
-
-  const fetchHistory = () => {
+  const fetchHistory = React.useCallback(() => {
     try {
       const orders = db.getAllSync('SELECT id, total_amount as amount, timestamp, "Order" as type FROM orders WHERE customer_id = ?', [customer.id]);
       const recoveries = db.getAllSync('SELECT id, amount, timestamp, "Payment" as type FROM recoveries WHERE customer_id = ?', [customer.id]);
@@ -34,10 +30,14 @@ export default function CustomerLedger() {
         new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       );
       setHistory(combined);
-    } catch (e) {
-      console.error(e);
+    } catch (_e) {
+      console.error(_e);
     }
-  };
+  }, [customer.id]);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
 
   const downloadPDF = async () => {
     const html = `
@@ -91,7 +91,7 @@ export default function CustomerLedger() {
             Net Balance Due: Rs. ${customer.balance.toLocaleString()}
           </div>
           <p style="margin-top: 40px; text-align: center; font-size: 10px; color: #64748b;">
-            Digital Statement Generated via Order Booker
+            Digital Statement Generated via LedgerFlow
           </p>
         </body>
       </html>

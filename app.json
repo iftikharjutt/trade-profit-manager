@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "order-booker",
-    "slug": "order-booker",
+    "name": "LedgerFlow",
+    "slug": "ledger-flow-v2",
     "version": "1.2.6",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "orderbooker",
+    "scheme": "ledgerflow",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true
     },
     "android": {
-      "package": "com.iftikharbros.orderbooker",
+      "package": "com.iftikharbros.ledgerflow",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -23,8 +23,21 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "bundler": "metro",
+      "pwa": {
+        "enabled": true,
+        "display": "standalone",
+        "orientation": "portrait",
+        "themeColor": "#0f172a",
+        "backgroundColor": "#ffffff",
+        "manifest": {
+          "name": "LedgerFlow",
+          "short_name": "LedgerFlow",
+          "description": "Inventory, Sales & Stock Management System"
+        }
+      }
     },
     "plugins": [
       "expo-router",
@@ -49,9 +62,13 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "3adbd8ab-310f-4182-b8fa-23b995cf15be"
+        "projectId": "b73fd9cb-50fb-4295-9777-edef510f9645"
       }
     },
-    "owner": "munshi_butt"
+    "owner": "iftikhar_hussain795",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {}
   }
 }

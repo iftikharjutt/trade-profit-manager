@@ -53,7 +53,7 @@ export default function AddCustomer() {
       } else {
         Alert.alert("Permission Denied", "We need contact permissions to pick a phone number.");
       }
-    } catch (e) {
+    } catch (_e) {
       Alert.alert("Error", "Could not open contact picker");
     }
   };

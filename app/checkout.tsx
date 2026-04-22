@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, SafeAreaView, Keyboard } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import * as Linking from 'expo-linking';
-import * as SMS from 'expo-sms';
-import * as Sharing from 'expo-sharing';
 import db from './db';
+import { logError } from './error-logger';
+import { sendWhatsApp, sendSMS } from './comms';
 
 const Theme = {
   primary: '#0f172a',
@@ -26,7 +25,7 @@ export default function Checkout() {
 
   const [cash, setCash] = useState('');
 
-  const finalize = React.useCallback(() => {
+  const finalize = React.useCallback(async () => {
     Keyboard.dismiss();
     const paid = parseFloat(cash) || 0;
     const remaining = total - paid;
@@ -34,6 +33,7 @@ export default function Checkout() {
 
     try {
       db.withTransactionSync(() => {
+        // 1. Record the Order
         const res = db.runSync(
           'INSERT INTO orders (customer_id, total_amount, cash_paid) VALUES (?, ?, ?)', 
           [customer.id, total, paid]
@@ -41,37 +41,47 @@ export default function Checkout() {
         const orderId = (res as any).lastInsertRowId;
 
         for (const item of cart) {
+          // 2. Record Order Items
           db.runSync(
             'INSERT INTO order_items (order_id, product_name, unit, quantity, rate, subtotal) VALUES (?, ?, ?, ?, ?, ?)', 
             [orderId, item.name, item.unit, item.qty, item.price, item.subtotal]
           );
+
+          // 3. Deduct Stock & Record Stock Transaction
+          db.runSync(
+            'UPDATE products SET current_stock = current_stock - ? WHERE id = ?',
+            [item.qty, item.id]
+          );
+          db.runSync(
+            'INSERT INTO stock_transactions (product_id, type, quantity, notes) VALUES (?, ?, ?, ?)',
+            [item.id, 'OUT', item.qty, `Order #${orderId}`]
+          );
         }
 
+        // 4. Update Customer Balance
         db.runSync('UPDATE customers SET balance = ? WHERE id = ?', [newBalance, customer.id]);
       });
 
       Alert.alert(
         "Transaction Complete", 
-        "Customer balance updated successfully.",
+        "Customer balance and stock updated successfully.",
         [
-          { text: "WhatsApp", onPress: () => sendWhatsApp(newBalance, paid, 'customer') },
-          { text: "SMS (Offline)", onPress: () => sendSMS(newBalance, paid) },
+          { text: "WhatsApp", onPress: () => handleWhatsApp(newBalance, paid) },
+          { text: "SMS (Offline)", onPress: () => handleSMS(newBalance, paid) },
           { text: "Finish", onPress: () => { router.dismissAll(); router.replace('/(tabs)'); } }
         ]
       );
     } catch (e) { 
-      console.error("CHECKOUT_TRANSACTION_FAILED", e);
-      Alert.alert("Critical Failure", "Database error occurred."); 
+      logError(e as Error, "Checkout:finalize");
+      Alert.alert("Critical Failure", "Database error occurred. Please check logs."); 
     }
-  }, [cash, total, customer, cart]);
+  }, [cash, total, customer, cart, router]);
 
-  const getReceiptMessage = React.useMemo(() => (newBal: number, paid: number, shopName: string) => {
+  const getReceiptMessage = (newBal: number, paid: number, shopName: string) => {
     return `
 🌟 *${shopName.toUpperCase()}*
-📍 _Purani Galla Mandi_
 ━━━━━━━━━━━━━━━━━━
 👤 *SHOP:* ${customer.name}
-👤 *PERSON:* ${customer.person_name || 'N/A'}
 📅 *DATE:* ${new Date().toLocaleDateString()}
 ━━━━━━━━━━━━━━━━━━
 📦 *ITEMS:*
@@ -82,57 +92,39 @@ TOTAL BILL : *Rs.${total.toFixed(0)}*
 CASH PAID  : *Rs.${paid.toFixed(0)}*
 KHATA BAL  : *Rs.${newBal.toFixed(0)}*
 ━━━━━━━━━━━━━━━━━━
-_Thank you for your business!_`;
-  }, [customer, cart, total]);
+_Digital Receipt Generated via LedgerFlow_`;
+  };
 
-  const sendSMS = async (newBal: number, paid: number) => {
+  const handleSMS = async (newBal: number, paid: number) => {
     try {
       const shopNameSet = db.getAllSync("SELECT value FROM settings WHERE key = 'shop_name'")[0] as any;
       const shopName = shopNameSet?.value || 'IFTIKHAR BROTHERS';
       
-      // Strip markdown, emojis, and heavy unicode to prevent SMS to MMS conversion
       const msg = getReceiptMessage(newBal, paid, shopName)
         .replace(/[*_]/g, '')
-        .replace(/[🌟📍👤📅📦💰]/gu, '')
+        .replace(/[🌟👤📅📦💰]/gu, '')
         .replace(/━━━━━━━━━━━━━━━━━━/g, '------------------');
 
-      const phone = customer.contact;
-
-      const isAvailable = await SMS.isAvailableAsync();
-      if (isAvailable) {
-        await SMS.sendSMSAsync([phone], msg);
-        router.dismissAll();
-        router.replace('/(tabs)');
-      } else {
-        Alert.alert("SMS Not Available", "Opening share menu instead...");
-        await Sharing.shareAsync("", { dialogTitle: "Send Receipt", message: msg });
-        router.dismissAll();
-        router.replace('/(tabs)');
-      }
+      await sendSMS(customer.contact, msg);
+      router.dismissAll();
+      router.replace('/(tabs)');
     } catch (e) {
-      Alert.alert("Error", "Could not send SMS");
+      logError(e as Error, "Checkout:handleSMS");
     }
   };
 
-  const sendWhatsApp = (newBal: number, paid: number, target: 'customer' | 'shop') => {
-    const shopNameSet = db.getAllSync("SELECT value FROM settings WHERE key = 'shop_name'")[0] as any;
-    const shopWhatsAppSet = db.getAllSync("SELECT value FROM settings WHERE key = 'shop_whatsapp'")[0] as any;
-    const shopName = shopNameSet?.value || 'IFTIKHAR BROTHERS';
-    
-    const msg = getReceiptMessage(newBal, paid, shopName);
+  const handleWhatsApp = async (newBal: number, paid: number) => {
+    try {
+      const shopNameSet = db.getAllSync("SELECT value FROM settings WHERE key = 'shop_name'")[0] as any;
+      const shopName = shopNameSet?.value || 'IFTIKHAR BROTHERS';
+      const msg = getReceiptMessage(newBal, paid, shopName);
 
-    let phone = customer.contact;
-    if (target === 'shop') {
-      phone = shopWhatsAppSet?.value || '';
+      await sendWhatsApp(customer.contact, msg);
+      router.dismissAll();
+      router.replace('/(tabs)');
+    } catch (e) {
+      logError(e as Error, "Checkout:handleWhatsApp");
     }
-
-    const url = `whatsapp://send?text=${encodeURIComponent(msg)}${phone ? '&phone=92' + phone.slice(1) : ''}`;
-    Linking.openURL(url)
-      .then(() => {
-        router.dismissAll();
-        router.replace('/(tabs)');
-      })
-      .catch(() => Alert.alert("Error", "WhatsApp is not installed"));
   };
 
   return (

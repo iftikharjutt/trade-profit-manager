@@ -10,18 +10,19 @@ export default function CustomerSelection() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
-
-  const fetchCustomers = () => {
+  const fetchCustomers = React.useCallback(() => {
     let query = 'SELECT * FROM customers ORDER BY name ASC;';
     if (mode === 'recovery') {
       query = 'SELECT * FROM customers ORDER BY address ASC, name ASC;';
     }
-    const results = db.getAllSync(query);
-    setCustomers(results);
-  };
+    const data = db.getAllSync(query);
+    setCustomers(data);
+  }, [mode]);
+
+  useEffect(() => {
+    fetchCustomers();
+  }, [fetchCustomers]);
+
 
   const deleteCustomer = (id: number, name: string) => {
     Alert.alert(

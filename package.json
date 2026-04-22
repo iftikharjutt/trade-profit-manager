@@ -1,5 +1,5 @@
 {
-  "name": "order-booker",
+  "name": "ledgerflow",
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
@@ -18,6 +18,7 @@
     "expo": "~54.0.33",
     "expo-constants": "~18.0.13",
     "expo-contacts": "~15.0.11",
+    "expo-file-system": "~19.0.21",
     "expo-font": "~14.0.11",
     "expo-haptics": "~15.0.8",
     "expo-image": "~3.0.11",
@@ -31,6 +32,7 @@
     "expo-status-bar": "~3.0.9",
     "expo-symbols": "~1.0.8",
     "expo-system-ui": "~6.0.9",
+    "expo-updates": "~29.0.16",
     "expo-web-browser": "~15.0.10",
     "react": "19.1.0",
     "react-dom": "19.1.0",

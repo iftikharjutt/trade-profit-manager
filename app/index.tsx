@@ -65,7 +65,7 @@ export default function Login() {
           <MaterialCommunityIcons name="shield-lock" size={50} color="#fff" />
         </View>
         <Text style={styles.title}>Secure Access</Text>
-        <Text style={styles.subtitle}>Enter PIN to unlock Order Booker</Text>
+        <Text style={styles.subtitle}>Enter PIN to unlock LedgerFlow</Text>
       </View>
 
       <View style={styles.pinDisplay}>

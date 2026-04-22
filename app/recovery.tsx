@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, SafeAreaView, Keyboard, ScrollView } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import * as Linking from 'expo-linking';
 import db from './db';
+import { logError } from './error-logger';
+import { sendWhatsApp } from './comms';
 
 const Theme = {
   primary: '#0f172a',
@@ -26,25 +27,27 @@ export default function Recovery() {
     const newBalance = customer.balance - recoveryAmount;
 
     try {
-      db.runSync('INSERT INTO recoveries (customer_id, amount) VALUES (?, ?)', [customer.id, recoveryAmount]);
-      db.runSync('UPDATE customers SET balance = ? WHERE id = ?', [newBalance, customer.id]);
+      db.withTransactionSync(() => {
+        db.runSync('INSERT INTO recoveries (customer_id, amount) VALUES (?, ?)', [customer.id, recoveryAmount]);
+        db.runSync('UPDATE customers SET balance = ? WHERE id = ?', [newBalance, customer.id]);
+      });
 
       Alert.alert(
         "Recovery Saved",
         "Where would you like to send the receipt?",
         [
-          { text: "Customer WhatsApp", onPress: () => sendRecoveryWhatsApp(recoveryAmount, newBalance, 'customer') },
-          { text: "Shop WhatsApp", onPress: () => sendRecoveryWhatsApp(recoveryAmount, newBalance, 'shop') },
+          { text: "Customer WhatsApp", onPress: () => handleRecoveryWhatsApp(recoveryAmount, newBalance, 'customer') },
+          { text: "Shop WhatsApp", onPress: () => handleRecoveryWhatsApp(recoveryAmount, newBalance, 'shop') },
           { text: "Finish", onPress: () => { router.dismissAll(); router.replace('/(tabs)'); } }
         ]
       );
     } catch (e) {
-      console.error(e);
-      Alert.alert("Error", "Save Failed");
+      logError(e as Error, "Recovery:saveRecovery");
+      Alert.alert("Error", "Save Failed. Please check logs.");
     }
   };
 
-  const sendRecoveryWhatsApp = (recAmount: number, newBal: number, target: 'customer' | 'shop') => {
+  const handleRecoveryWhatsApp = async (recAmount: number, newBal: number, target: 'customer' | 'shop') => {
     try {
       const shopNameSet = db.getAllSync("SELECT value FROM settings WHERE key = 'shop_name'")[0] as any;
       const shopWhatsAppSet = db.getAllSync("SELECT value FROM settings WHERE key = 'shop_whatsapp'")[0] as any;
@@ -59,22 +62,18 @@ export default function Recovery() {
 📉 *REMAINING KHATA:* Rs. ${newBal.toFixed(0)}
 ━━━━━━━━━━━━━━━━━━
 _Received with thanks._
-_Digital Receipt Generated via Order Booker_`;
+_Digital Receipt Generated via LedgerFlow_`;
 
       let phone = customer.contact;
       if (target === 'shop') {
         phone = shopWhatsAppSet?.value || '';
       }
 
-      const url = `whatsapp://send?text=${encodeURIComponent(message)}${phone ? '&phone=92' + phone.slice(1) : ''}`;
-      Linking.openURL(url)
-        .then(() => {
-          router.dismissAll();
-          router.replace('/(tabs)');
-        })
-        .catch(() => Alert.alert("Error", "WhatsApp not found"));
+      await sendWhatsApp(phone, message);
+      router.dismissAll();
+      router.replace('/(tabs)');
     } catch (e) {
-      Alert.alert("Error", "Failed to send WhatsApp message");
+      logError(e as Error, "Recovery:handleRecoveryWhatsApp");
     }
   };
 
