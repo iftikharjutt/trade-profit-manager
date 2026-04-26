@@ -92,13 +92,13 @@ TOTAL BILL : *Rs.${total.toFixed(0)}*
 CASH PAID  : *Rs.${paid.toFixed(0)}*
 KHATA BAL  : *Rs.${newBal.toFixed(0)}*
 ━━━━━━━━━━━━━━━━━━
-_Digital Receipt Generated via LedgerFlow_`;
+_Digital Receipt Generated via Trade & Profit Manager_`;
   };
 
   const handleSMS = async (newBal: number, paid: number) => {
     try {
       const shopNameSet = db.getAllSync("SELECT value FROM settings WHERE key = 'shop_name'")[0] as any;
-      const shopName = shopNameSet?.value || 'IFTIKHAR BROTHERS';
+      const shopName = shopNameSet?.value || 'My Business';
       
       const msg = getReceiptMessage(newBal, paid, shopName)
         .replace(/[*_]/g, '')
@@ -116,7 +116,7 @@ _Digital Receipt Generated via LedgerFlow_`;
   const handleWhatsApp = async (newBal: number, paid: number) => {
     try {
       const shopNameSet = db.getAllSync("SELECT value FROM settings WHERE key = 'shop_name'")[0] as any;
-      const shopName = shopNameSet?.value || 'IFTIKHAR BROTHERS';
+      const shopName = shopNameSet?.value || 'My Business';
       const msg = getReceiptMessage(newBal, paid, shopName);
 
       await sendWhatsApp(customer.contact, msg);

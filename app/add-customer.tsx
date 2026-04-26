@@ -41,7 +41,10 @@ export default function AddCustomer() {
           const name = contact.name || '';
           let phone = '';
           if (contact.phoneNumbers && contact.phoneNumbers.length > 0) {
-            phone = contact.phoneNumbers[0].digits || contact.phoneNumbers[0].number?.replace(/[\s-()]/g, '') || '';
+            // Priority: number (formatted) -> digits (raw)
+            const rawNumber = contact.phoneNumbers[0].number || contact.phoneNumbers[0].digits || '';
+            // Clean number: remove all non-numeric characters EXCEPT '+'
+            phone = rawNumber.replace(/[^\d+]/g, '');
           }
           
           setForm(prev => ({

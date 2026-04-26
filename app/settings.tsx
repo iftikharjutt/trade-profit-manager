@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Alert, ScrollView, TextInput } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { documentDirectory, cacheDirectory, copyAsync } from 'expo-file-system';
+import { documentDirectory, cacheDirectory, copyAsync, readAsStringAsync } from 'expo-file-system';
+import * as DocumentPicker from 'expo-document-picker';
+import * as XLSX from 'xlsx';
 import { useRouter } from 'expo-router';
 import db from './db';
 
@@ -30,6 +32,111 @@ export default function Settings() {
 
   const updateSetting = (key: string, value: string) => {
     db.runSync("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [key, value]);
+  };
+
+  const importData = async (type: 'customers' | 'products' | 'suppliers') => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['*/*'],
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled) return;
+
+      const file = result.assets[0];
+      const ext = file.name.toLowerCase();
+      const isExcel = ext.endsWith('.xls') || ext.endsWith('.xlsx');
+      const isText = ext.endsWith('.csv') || ext.endsWith('.txt');
+
+      if (!isExcel && !isText) {
+        Alert.alert("Invalid File", "Please select a valid Excel (.xls, .xlsx), CSV or Text (.txt) file.");
+        return;
+      }
+
+      const base64 = await readAsStringAsync(file.uri, { encoding: 'base64' });
+      // XLSX.read handles base64 automatically and detects CSV/TXT formats
+      const workbook = XLSX.read(base64, { type: 'base64' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const data = XLSX.utils.sheet_to_json(sheet) as any[];
+
+      let imported = 0;
+      db.withTransactionSync(() => {
+        data.forEach((row: any) => {
+          if (type === 'customers') {
+            const company = String(row.CompanyName || row.name || row.Company || '').trim();
+            const ucompany = String(row.UCompName || row.UrduName || '').trim();
+            const contactPerson = String(row.ContactName || row.Person || '').trim();
+            const address = String(row.Address || '').trim();
+            const city = String(row.City || row.Area || '').trim();
+            const phone = String(row.Phone || row.Contact || '').trim();
+
+            const isKeryana = company.toLowerCase().includes('keryana') || company.toLowerCase().includes('k/s') || ucompany.includes('کریانہ');
+            const isBakery = company.toLowerCase().includes('bakery') || company.toLowerCase().includes('b/s') || ucompany.includes('بیکری');
+
+            if (isKeryana || isBakery || !isExcel) { // Allow all if text file or forced
+                let fullName = company || row['Full Name'] || row['Name'];
+                if (!fullName) return;
+
+                if (ucompany && ucompany !== 'undefined' && ucompany !== 'None') {
+                  fullName = `${fullName} (${ucompany})`;
+                }
+
+                const existing = db.getAllSync("SELECT id FROM customers WHERE name = ?", [fullName]);
+                if (existing.length === 0) {
+                  db.runSync(
+                    "INSERT INTO customers (name, person_name, contact, address, area, balance) VALUES (?, ?, ?, ?, ?, ?)",
+                    [
+                      fullName, 
+                      contactPerson !== 'undefined' ? contactPerson : '', 
+                      phone !== 'undefined' ? phone : (row.Contact || ''), 
+                      address !== 'undefined' ? address : '', 
+                      city !== 'undefined' ? city : 'General',
+                      0.0
+                    ]
+                  );
+                  imported++;
+                }
+            }
+          } else if (type === 'products') {
+            const name = String(row['Item Name'] || row['Product Name (English)'] || row.ProductName || row.name || '').trim();
+            const category = String(row.Category || row['Category ID'] || 'General').trim();
+            const price = parseFloat(row['Unit Price'] || row['Sale Price 1'] || row.Price || row.base_price || row.rate || '0');
+
+            if (name && name !== 'undefined') {
+              const existing = db.getAllSync("SELECT id FROM products WHERE name = ?", [name]);
+              if (existing.length === 0) {
+                db.runSync(
+                  "INSERT INTO products (name, category, base_price, current_stock) VALUES (?, ?, ?, ?)",
+                  [name, category, price, 0]
+                );
+                imported++;
+              }
+            }
+          } else if (type === 'suppliers') {
+            const name = String(row.Supplier || row.SupplierName || row.name || row['Name of Member'] || '').trim();
+            const contact = String(row.Contact || row.phone || row.Phone || '').trim();
+            const address = String(row.Address || row.address || '').trim();
+
+            if (name && name !== 'undefined' && name !== 'None') {
+              const existing = db.getAllSync("SELECT id FROM suppliers WHERE name = ?", [name]);
+              if (existing.length === 0) {
+                db.runSync(
+                  "INSERT INTO suppliers (name, contact, address, balance) VALUES (?, ?, ?, ?)",
+                  [name, contact !== 'undefined' ? contact : '', address !== 'undefined' ? address : '', 0.0]
+                );
+                imported++;
+              }
+            }
+          }
+        });
+      });
+
+      Alert.alert("Import Successful", `Found ${data.length} records. Imported ${imported} new items.`);
+    } catch (error) {
+      console.error(error);
+      Alert.alert("Import Failed", "Could not read the file. Ensure it is a valid Excel, CSV or Tab-Delimited TXT file.");
+    }
   };
 
   const exportDB = async () => {
@@ -125,6 +232,31 @@ export default function Settings() {
         </View>
 
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Import & Sync</Text>
+          <SettingRow 
+            title="Import Customers" 
+            sub="Pick Excel, CSV or TXT file" 
+            icon="account-group-outline" 
+            color="#10b981" 
+            onPress={() => importData('customers')}
+          />
+          <SettingRow 
+            title="Import Products" 
+            sub="Pick Excel, CSV or TXT file" 
+            icon="package-variant-closed" 
+            color="#f59e0b" 
+            onPress={() => importData('products')}
+          />
+          <SettingRow 
+            title="Import Suppliers" 
+            sub="Pick Excel, CSV or TXT file" 
+            icon="truck-delivery-outline" 
+            color="#3b82f6" 
+            onPress={() => importData('suppliers')}
+          />
+        </View>
+
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>Cloud & Sync</Text>
           <SettingRow 
             title="Google Drive Backup" 
@@ -157,7 +289,7 @@ export default function Settings() {
           />
         </View>
 
-        <Text style={styles.version}>Version 1.2.5 (Security Build)</Text>
+        <Text style={styles.version}>Version 1.2.8 (Full Import Support)</Text>
       </ScrollView>
     </SafeAreaView>
   );

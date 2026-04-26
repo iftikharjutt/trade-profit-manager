@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "LedgerFlow",
-    "slug": "ledger-flow-v2",
+    "name": "Trade & Profit Manager",
+    "slug": "trade-profit-manager",
     "version": "1.2.6",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "ledgerflow",
+    "scheme": "tradeprofit",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "ios": {
       "supportsTablet": true
     },
     "android": {
-      "package": "com.iftikharbros.ledgerflow",
+      "package": "com.universal.tradeprofit",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -20,7 +20,11 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS"
+      ]
     },
     "web": {
       "output": "single",
@@ -33,9 +37,9 @@
         "themeColor": "#0f172a",
         "backgroundColor": "#ffffff",
         "manifest": {
-          "name": "LedgerFlow",
-          "short_name": "LedgerFlow",
-          "description": "Inventory, Sales & Stock Management System"
+          "name": "Trade & Profit Manager",
+          "short_name": "TradeProfit",
+          "description": "Universal Trade & Profit Management System"
         }
       }
     },
@@ -53,19 +57,23 @@
           }
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-document-picker",
+      "expo-contacts"
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": false
     },
     "extra": {
-      "router": {},
+      "router": {
+        "origin": false
+      },
       "eas": {
-        "projectId": "b73fd9cb-50fb-4295-9777-edef510f9645"
+        "projectId": "e6ec918a-85bf-4234-8178-3a451c3802fb"
       }
     },
-    "owner": "iftikhar_hussain795",
+    "owner": "iftikhar-hussain0795",
     "runtimeVersion": {
       "policy": "appVersion"
     },

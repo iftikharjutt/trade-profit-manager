@@ -25,6 +25,14 @@ export const initDatabase = () => {
           person_name TEXT, 
           contact TEXT, 
           address TEXT, 
+          area TEXT,
+          balance REAL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS suppliers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, 
+          name TEXT NOT NULL, 
+          contact TEXT, 
+          address TEXT, 
           balance REAL DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS products (
@@ -66,6 +74,20 @@ export const initDatabase = () => {
           amount REAL, 
           timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS partners (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          share_percentage REAL DEFAULT 0,
+          contact TEXT,
+          balance REAL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS profit_distributions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          partner_id INTEGER,
+          amount REAL,
+          timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (partner_id) REFERENCES partners (id)
+        );
         CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS error_logs (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -73,12 +95,32 @@ export const initDatabase = () => {
           stack TEXT,
           timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS trades (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          product_id INTEGER,
+          type TEXT NOT NULL, -- 'BUY' or 'SELL'
+          price REAL NOT NULL,
+          quantity REAL NOT NULL,
+          date DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (product_id) REFERENCES products (id)
+        );
+        CREATE TABLE IF NOT EXISTS positions (
+          product_id INTEGER PRIMARY KEY,
+          total_quantity REAL DEFAULT 0,
+          average_price REAL DEFAULT 0,
+          FOREIGN KEY (product_id) REFERENCES products (id)
+        );
       `);
 
       // REFACTOR: Safe Migration (Security & Stability)
       const customerInfo = db.getAllSync(`PRAGMA table_info(customers)`);
-      if (Array.isArray(customerInfo) && !customerInfo.some((col: any) => col.name === 'person_name')) {
-        db.execSync("ALTER TABLE customers ADD COLUMN person_name TEXT;");
+      if (Array.isArray(customerInfo)) {
+        if (!customerInfo.some((col: any) => col.name === 'person_name')) {
+          db.execSync("ALTER TABLE customers ADD COLUMN person_name TEXT;");
+        }
+        if (!customerInfo.some((col: any) => col.name === 'area')) {
+          db.execSync("ALTER TABLE customers ADD COLUMN area TEXT;");
+        }
       }
 
       const productInfo = db.getAllSync(`PRAGMA table_info(products)`);
@@ -97,7 +139,7 @@ export const initDatabase = () => {
       // Initial Seed Data
       const settings = db.getAllSync('SELECT COUNT(*) as count FROM settings') as any[];
       if (settings && settings[0] && settings[0].count === 0) {
-        db.runSync("INSERT INTO settings (key, value) VALUES (?, ?)", ['shop_name', 'Iftikhar Brothers']);
+        db.runSync("INSERT INTO settings (key, value) VALUES (?, ?)", ['shop_name', 'My Business']);
         db.runSync("INSERT INTO settings (key, value) VALUES (?, ?)", ['shop_whatsapp', '03001234567']);
         db.runSync("INSERT INTO settings (key, value) VALUES (?, ?)", ['app_pin', '1234']);
       }

@@ -45,7 +45,10 @@ export default function RootLayout() {
         <Stack.Screen name="customer-ledger" options={{ title: 'Customer Ledger' }} />
         <Stack.Screen name="reports" options={{ title: 'Business Reports' }} />
         <Stack.Screen name="inventory" options={{ title: 'Stock Management' }} />
-        <Stack.Screen name="settings" options={{ title: 'Settings' }} />        <Stack.Screen name="error-logs" options={{ title: 'Crash Reports', headerShown: false }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="suppliers" options={{ title: 'Suppliers' }} />
+        <Stack.Screen name="add-supplier" options={{ title: 'Add New Supplier' }} />
+        <Stack.Screen name="error-logs" options={{ title: 'Crash Reports', headerShown: false }} />
       </Stack>
     </ErrorBoundary>
   );

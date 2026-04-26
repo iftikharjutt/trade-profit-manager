@@ -54,7 +54,7 @@ export default function Recovery() {
 
       const message = `
 💳 *RECOVERY RECEIPT*
-🌟 *${(shopNameSet?.value || 'IFTIKHAR BROTHERS').toUpperCase()}*
+🌟 *${(shopNameSet?.value || 'My Business').toUpperCase()}*
 ━━━━━━━━━━━━━━━━━━
 👤 *CUSTOMER:* ${customer.name}
 ━━━━━━━━━━━━━━━━━━
@@ -62,7 +62,7 @@ export default function Recovery() {
 📉 *REMAINING KHATA:* Rs. ${newBal.toFixed(0)}
 ━━━━━━━━━━━━━━━━━━
 _Received with thanks._
-_Digital Receipt Generated via LedgerFlow_`;
+_Digital Receipt Generated via Trade & Profit Manager_`;
 
       let phone = customer.contact;
       if (target === 'shop') {
